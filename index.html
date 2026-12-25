@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How I Built Jarvis</title>
+<meta name="claude:search" content="A full build log by Mann, a diploma student posting as machetech, explaining how he built a personal AI assistant called Jarvis from nothing. Covers the five layers it is made of, the build order phase by phase, the exact Google Cloud setup, how Gemini API billing and payment work, the parts that were genuinely hard, a learning order, and how to start with the free open-source OpenJarvis. Dark blue HUD look with diagrams, tables and copy buttons.">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04101f;--pane:#071a30;--ink:#e7f4ff;--dim:#8fb8d4;--acc:#29d3ff;--warm:#ffd23f;--red:#ff7a6b;--edge:rgba(41,211,255,.22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,sans-serif;overflow-x:clip;
+  background-image:linear-gradient(rgba(41,211,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(41,211,255,.04) 1px,transparent 1px);background-size:48px 48px}
+h1,h2,h3,h4{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,6.4vw,64px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(25px,3.7vw,36px);font-weight:600;letter-spacing:-.01em}
+h3{font-size:19px;font-weight:600;margin:28px 0 7px}
+h4{font-size:16px;font-weight:600}
+a{color:var(--acc)}
+p{max-width:68ch;margin:11px 0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+section{padding:52px 0;border-top:1px solid rgba(41,211,255,.12)}
+.lead{color:var(--dim);max-width:64ch;font-size:17px}
+.eyebrow{font:500 11px/1 "JetBrains Mono",monospace;letter-spacing:.22em;color:var(--acc);text-transform:uppercase;display:block;margin-bottom:11px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;background:rgba(41,211,255,.11);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0;overflow-x:auto;background:#01080f;border:1px solid var(--edge);border-radius:9px;padding:14px 16px;font:13px/1.7 "JetBrains Mono",ui-monospace,monospace;color:#cfeeff}
+pre code{background:none;padding:0;font-size:13px}
+.note{color:var(--dim);margin-top:20px;border-left:3px solid rgba(143,184,212,.45);padding-left:15px;max-width:64ch}
+.warn{margin-top:20px;border-left:4px solid var(--warm);background:rgba(255,210,63,.07);padding:14px 17px;border-radius:0 9px 9px 0;max-width:66ch}
+.warn b{color:var(--warm)}
+.stop{margin-top:20px;border-left:4px solid var(--red);background:rgba(255,122,107,.08);padding:14px 17px;border-radius:0 9px 9px 0;max-width:66ch}
+.stop b{color:var(--red)}
+html{scroll-padding-top:68px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.hero{padding:44px 0 14px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.9fr);gap:38px;align-items:center}
+.tag{display:inline-block;font:500 11px/1 "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--acc);border:1px solid var(--edge);padding:8px 12px;border-radius:20px;margin-bottom:20px}
+.hero h1 span{color:var(--acc)}
+.facts{display:flex;gap:26px;flex-wrap:wrap;margin-top:26px;padding-top:20px;border-top:1px solid rgba(41,211,255,.14)}
+.facts div b{display:block;font:700 23px "Inter Tight",sans-serif;color:var(--acc)}
+.facts div span{font-size:12.5px;color:var(--dim)}
+@media (max-width:880px){.hero{grid-template-columns:1fr;gap:24px;padding-top:28px}}
+</style>
+<div class="wrap hero">
+  <div>
+    <span class="tag">MACHETECH · BUILD LOG</span>
+    <h1>How I built <span>Jarvis</span></h1>
+    <p class="lead" style="margin-top:15px">I'm Mann, a Computer Engineering diploma student in Ahmedabad. I built a personal AI assistant and post the progress as <b>@machetech</b>. You asked for the full documentation — this is all of it, start to finish.</p>
+    <div class="warn"><b>This is a map, not a copy of my code.</b><br>Everything I did is explained here: the parts, the order, the Google Cloud setup, how the billing works, and what was genuinely hard. What you won't find is my files or my keys. Follow the map and what you build will be yours — and you'll be able to fix it when it breaks.</div>
+    <div class="facts">
+      <div><b>5</b><span>layers it's made of</span></div>
+      <div><b>6</b><span>build phases</span></div>
+      <div><b>8</b><span>skills to learn first</span></div>
+      <div><b>₹0</b><span>to start, if you go local</span></div>
+    </div>
+  </div>
+  <svg viewBox="0 0 440 400" role="img" aria-label="The five layers Jarvis is made of: brain, backend, frontend, voice and hosting, stacked and connected" style="width:100%;height:auto">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d2a4a"/><stop offset="1" stop-color="#061729"/></linearGradient></defs>
+    <g font-family="Inter,sans-serif">
+      <rect x="18" y="14" width="404" height="62" rx="10" fill="url(#g)" stroke="#29d3ff" stroke-width="2"/>
+      <text x="38" y="42" fill="#e7f4ff" font-size="17" font-weight="600">Brain</text>
+      <text x="38" y="62" fill="#8fb8d4" font-size="13">A language model, called over an API</text>
+      <rect x="18" y="90" width="404" height="62" rx="10" fill="url(#g)" stroke="#29d3ff" stroke-width="2"/>
+      <text x="38" y="118" fill="#e7f4ff" font-size="17" font-weight="600">Backend</text>
+      <text x="38" y="138" fill="#8fb8d4" font-size="13">Python — the tools, the memory, the jobs</text>
+      <rect x="18" y="166" width="404" height="62" rx="10" fill="url(#g)" stroke="#29d3ff" stroke-width="2"/>
+      <text x="38" y="194" fill="#e7f4ff" font-size="17" font-weight="600">Frontend</text>
+      <text x="38" y="214" fill="#8fb8d4" font-size="13">HTML, CSS, JavaScript — the page I talk to</text>
+      <rect x="18" y="242" width="404" height="62" rx="10" fill="url(#g)" stroke="#29d3ff" stroke-width="2"/>
+      <text x="38" y="270" fill="#e7f4ff" font-size="17" font-weight="600">Voice</text>
+      <text x="38" y="290" fill="#8fb8d4" font-size="13">Speech to text, and text to speech</text>
+      <rect x="18" y="318" width="404" height="62" rx="10" fill="url(#g)" stroke="#ffd23f" stroke-width="2"/>
+      <text x="38" y="346" fill="#e7f4ff" font-size="17" font-weight="600">Hosting</text>
+      <text x="38" y="366" fill="#8fb8d4" font-size="13">A cloud server, so my phone can reach it</text>
+      <g stroke="#ffd23f" stroke-width="2" opacity=".7"><path d="M220 76 L220 90 M220 152 L220 166 M220 228 L220 242 M220 304 L220 318"/></g>
+    </g>
+  </svg>
+</div>
+
+<style>
+.nav{position:sticky;top:0;z-index:10;background:rgba(4,16,31,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(41,211,255,.16)}
+.nav .scroll{display:flex;gap:18px;overflow-x:auto;padding:13px 20px;max-width:1180px;margin:0 auto;scrollbar-width:none}
+.nav .scroll::-webkit-scrollbar{display:none}
+.nav a{flex:none;font:600 12.5px Inter,sans-serif;color:var(--dim);text-decoration:none;white-space:nowrap}
+.nav a:hover{color:var(--acc)}
+@media (max-width:900px){.nav{position:static}}
+</style>
+<nav class="nav"><div class="scroll">
+  <a href="#does">1 What it does</a><a href="#made">2 What it's made of</a><a href="#order">3 Build order</a>
+  <a href="#cloud">4 Google Cloud</a><a href="#pay">5 Paying for the API</a><a href="#hard">6 The hard parts</a>
+  <a href="#learn">7 What to learn</a><a href="#start">8 Start here</a><a href="#five">9 Build your own</a>
+  <a href="#lessons">10 Lessons</a><a href="#faq">11 FAQ</a><a href="#not">12 Not included</a>
+</div></nav>
+
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:14px;margin-top:22px}
+.card{background:var(--pane);border:1px solid var(--edge);border-radius:11px;padding:16px 18px}
+.card b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;margin-bottom:4px}
+.card span{color:var(--dim);font-size:14px;line-height:1.55;display:block}
+</style>
+<section id="does"><div class="wrap">
+  <span class="eyebrow">Section 1</span>
+  <h2>What Jarvis actually does</h2>
+  <p class="lead">Worth being straight about first, because most "Jarvis" videos online are edited to look like magic. Mine really does these things.</p>
+  <div class="cols">
+    <div class="card"><b>Talks</b><span>I speak, it answers out loud.</span></div>
+    <div class="card"><b>Follows me</b><span>Same assistant on my laptop and my phone.</span></div>
+    <div class="card"><b>Remembers</b><span>Keeps what matters between conversations.</span></div>
+    <div class="card"><b>Writes and runs code</b><span>My projects and my college practicals.</span></div>
+    <div class="card"><b>Builds websites</b><span>Real working pages, not screenshots.</span></div>
+    <div class="card"><b>Makes 3D models</b><span>Parts I can actually print.</span></div>
+    <div class="card"><b>Edits my videos</b><span>Cuts, captions, music, titles.</span></div>
+    <div class="card"><b>Reads my email</b><span>Tells me what needs an answer.</span></div>
+  </div>
+  <p class="note">It is not a robot, it is not conscious, and it does not run on a secret model. It is a normal web app that calls an AI model and has a lot of tools wired into it. That sentence is the whole trick.</p>
+</div></section>
+
+<style>
+.tw{overflow-x:auto;margin-top:20px}
+table{border-collapse:collapse;width:100%;min-width:580px;font-size:14.5px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid rgba(41,211,255,.14);vertical-align:top}
+th{font:500 11px "JetBrains Mono",monospace;letter-spacing:.14em;color:var(--acc);text-transform:uppercase}
+td:first-child{font-weight:600;white-space:nowrap}
+.key{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(305px,100%),1fr));gap:15px}
+.key div{background:var(--pane);border:1px solid var(--edge);border-left:4px solid var(--acc);border-radius:0 11px 11px 0;padding:16px 18px}
+.key h4{margin-bottom:5px}
+.key p{margin:0;color:var(--dim);font-size:14.5px}
+@media (max-width:600px){table{font-size:13px}}
+</style>
+<section id="made"><div class="wrap">
+  <span class="eyebrow">Section 2</span>
+  <h2>What it is made of</h2>
+  <p class="lead">Five layers. None of them exotic. Anyone reading this can learn all five.</p>
+  <div class="tw"><table><thead><tr><th>Layer</th><th>What it is</th><th>What it does</th></tr></thead><tbody>
+    <tr><td>Brain</td><td>A large language model, called over an API</td><td>Understands what I said, decides what to do</td></tr>
+    <tr><td>Backend</td><td>Python, with a web framework</td><td>Holds the tools, the memory, the jobs</td></tr>
+    <tr><td>Frontend</td><td>Plain HTML, CSS and JavaScript</td><td>The page I look at and talk to</td></tr>
+    <tr><td>Voice</td><td>Speech-to-text and text-to-speech services</td><td>Lets me talk instead of type</td></tr>
+    <tr><td>Hosting</td><td>A cloud server, code kept on GitHub</td><td>Keeps it online so my phone can reach it</td></tr>
+  </tbody></table></div>
+  <div class="key">
+    <div><h4>Tools are the real secret</h4><p>A chatbot only answers. An assistant gets a list of things it is allowed to <i>do</i> — read a file, run code, draw an image, search — and it picks the right one. Everything impressive in my videos is a tool plus clear instructions, not a smarter model.</p></div>
+    <div><h4>Jobs stop it from freezing</h4><p>Making a video or a 3D model takes minutes, not seconds. So the work runs in the background, reports each step, and can be stopped. Without this the page just sits there and people think it crashed.</p></div>
+    <div><h4>Memory makes it personal</h4><p>Facts about me are saved, and the relevant ones are sent along with each message. That is the whole difference between a search box and something that feels like it knows you.</p></div>
+  </div>
+</div></section>
+
+<style>
+.phase{display:grid;grid-template-columns:72px minmax(0,1fr);gap:18px;margin-top:16px;align-items:start}
+.phase .n{background:var(--pane);border:1px solid var(--edge);border-radius:11px;padding:11px 8px;text-align:center}
+.phase .n b{display:block;font:700 20px "Inter Tight",sans-serif;color:var(--acc)}
+.phase .n span{font:500 10px "JetBrains Mono",monospace;color:var(--dim);letter-spacing:.1em}
+.phase .c{background:var(--pane);border:1px solid var(--edge);border-radius:11px;padding:15px 18px}
+.phase .c h4{margin-bottom:5px}
+.phase .c p{margin:0 0 9px;color:var(--dim);font-size:14.5px;max-width:none}
+.phase .c p:last-child{margin-bottom:0}
+.phase .c em{color:var(--warm);font-style:normal;font-weight:600}
+@media (max-width:600px){.phase{grid-template-columns:54px minmax(0,1fr);gap:11px}.phase .n b{font-size:17px}}
+</style>
+<section id="order"><div class="wrap">
+  <span class="eyebrow">Section 3</span>
+  <h2>The build order, phase by phase</h2>
+  <p class="lead">This is the honest order it happened in. Not the order I planned — the order that actually worked after I rebuilt it a few times.</p>
+
+  <div class="phase"><div class="n"><b>01</b><span>BRAIN</span></div><div class="c">
+    <h4>Get a model answering from my own code</h4>
+    <p>One Python file. Send a question to the model's API, print the answer. Nothing else: no page, no voice, no features.</p>
+    <p><em>Why first:</em> if this doesn't work, nothing else can. And it teaches you to read API documentation, which you will do every day after this.</p>
+  </div></div>
+
+  <div class="phase"><div class="n"><b>02</b><span>FACE</span></div><div class="c">
+    <h4>Put a web page in front of it</h4>
+    <p>A Python web framework with one route. An HTML page with a text box and a button that sends your question to that route and shows the answer.</p>
+    <p><em>Why here:</em> the moment it's a web page instead of a terminal, it works on your phone too. That changed how I used it completely.</p>
+  </div></div>
+
+  <div class="phase"><div class="n"><b>03</b><span>TOOLS</span></div><div class="c">
+    <h4>Teach it to do things, not just talk</h4>
+    <p>Describe a tool to the model — its name, what it does, what it needs. The model replies saying "use this tool with these values". Your code runs it and hands the result back. Then the model writes the final answer.</p>
+    <p>Start with one tool. Something boring, like the current time. Then a second. Then ten.</p>
+    <p><em>This is the whole project.</em> Everything else is decoration. The day the model picked my tool by itself, Jarvis stopped being a chatbot.</p>
+  </div></div>
+
+  <div class="phase"><div class="n"><b>04</b><span>MEMORY</span></div><div class="c">
+    <h4>Make it remember me</h4>
+    <p>Store facts about the user, then send the relevant ones with every message. Start with a plain file. A database only when a file stops being enough.</p>
+    <p><em>The mistake I made:</em> sending it <i>everything</i> I had ever said. That is slow and expensive. Send only what is relevant to the current question.</p>
+  </div></div>
+
+  <div class="phase"><div class="n"><b>05</b><span>JOBS</span></div><div class="c">
+    <h4>Let slow work run in the background</h4>
+    <p>Video editing, 3D models and big research take minutes. If you make the user wait on the page, the page times out and everyone assumes it broke.</p>
+    <p>So: start the work in the background, give the job an ID, report each step, and show those steps live. Add a stop button and a time limit from the start.</p>
+  </div></div>
+
+  <div class="phase"><div class="n"><b>06</b><span>LIVE</span></div><div class="c">
+    <h4>Put it on the internet</h4>
+    <p>Code goes to GitHub. A cloud host runs it from there. Keys live in the host's environment variables, never in the code. Open it on your phone — now it's really yours.</p>
+    <p><em>Rule I follow:</em> if a key would appear in a screenshot, it's in the wrong place.</p>
+  </div></div>
+
+  <p class="note">Voice came after all six, and the 3D, video and website tools came after that. They are all just more tools hanging off phase 3.</p>
+</div></section>
+
+<style>
+.steps{counter-reset:s;margin:22px 0 0;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;list-style:none;display:grid;grid-template-columns:34px minmax(0,1fr);gap:15px;align-items:start;background:var(--pane);border:1px solid var(--edge);border-radius:11px;padding:14px 17px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(41,211,255,.2);color:var(--acc);font:500 13px "JetBrains Mono",monospace}
+.steps b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;margin-bottom:2px}
+.steps span{color:var(--dim);font-size:14.5px;display:block}
+</style>
+<section id="cloud"><div class="wrap">
+  <span class="eyebrow">Section 4</span>
+  <h2>What I did in Google Cloud</h2>
+  <p class="lead">This is the part nobody explains properly, so here it is in order. Two separate things live here: the <b>AI model key</b>, and <b>permission to read my own Google data</b>. They are set up differently.</p>
+
+  <h3>Part A — the Gemini API key</h3>
+  <ol class="steps">
+    <li><b>Open Google AI Studio</b><span>aistudio.google.com, signed in with a normal Google account.</span></li>
+    <li><b>Create an API key</b><span>On the API keys page. If you're new, it makes a Google Cloud project for you automatically and attaches the key to it.</span></li>
+    <li><b>Understand what you just got</b><span>A free-tier key. No credit card needed. It works immediately, with limits.</span></li>
+    <li><b>Put the key somewhere safe</b><span>An environment variable. Not in your code, not in a screenshot, not in a video. Treat it exactly like a password.</span></li>
+  </ol>
+  <div class="warn"><b>The thing to know about the free tier.</b><br>On the free tier, Google may use your prompts and responses to improve its products, and human reviewers may read them. On the paid tier it doesn't. So: free tier for learning and experiments, paid tier for anything with real personal data in it.</div>
+  <div class="note">Rate limits are counted <b>per project, not per key</b>. Making a second key does not give you more quota. If you go over, calls come back as HTTP 429 and you wait. Daily limits reset at midnight US Pacific time, which is the middle of the day in India — useful to know when you suddenly get your quota back at a strange hour.</div>
+
+  <h3>Part B — letting Jarvis read my own Google data</h3>
+  <p>Separate from the model key. This is OAuth: my app asks Google for permission to read my Gmail, and Google asks me to approve it.</p>
+  <ol class="steps">
+    <li><b>Open the Google Cloud console</b><span>Use the same project the API key is in, so everything stays in one place.</span></li>
+    <li><b>Enable the API you need</b><span>Gmail API, Drive API, Calendar API — only the ones you will really use. Each is enabled separately.</span></li>
+    <li><b>Set up the OAuth consent screen</b><span>The screen a user sees when your app asks permission. App name, support email, and your app's links.</span></li>
+    <li><b>Choose your scopes carefully</b><span>A scope is one specific permission. I use the read-only Gmail scope, so Jarvis can read mail and can never send it. Pick the narrowest scope that does the job.</span></li>
+    <li><b>Add yourself as a test user</b><span>While the app is in Testing status, only accounts on that list can authorise it.</span></li>
+    <li><b>Connect once, store the token</b><span>You approve the consent screen, your app receives a refresh token, and that token is what keeps it working afterwards.</span></li>
+  </ol>
+  <div class="stop"><b>The gotcha that cost me a whole week.</b><br>While your app's publishing status is <b>Testing</b>, a test user's authorisation — and the refresh token with it — <b>expires 7 days after you consent</b>. Your app doesn't crash. It just quietly stops working, and you have no idea why. Testing mode is also capped at 100 test users.<br><br>Fix: switch the publishing status to <b>In production</b>, then connect once more, because a token issued while it was still in Testing keeps its old 7-day clock. If it's only ever going to be you using it, look at Personal mode instead — it skips the 7-day expiry and the user cap.</div>
+  <p class="note">Ask for the smallest permission that works. "Read my email" is a very large thing to hand to a program you wrote last week. Read-only means a bug can embarrass you, but it cannot send anything to anyone.</p>
+</div></section>
+
+<style>
+.tiers td:first-child{color:var(--acc)}
+.pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:15px;margin-top:22px}
+</style>
+<section id="pay"><div class="wrap">
+  <span class="eyebrow">Section 5</span>
+  <h2>Paying for the API, honestly</h2>
+  <p class="lead">You can build everything in this guide without paying anything. You only start paying when you want more speed, higher limits, or the bigger models. Here is exactly how that works.</p>
+
+  <h3>Free first</h3>
+  <p>The Gemini API has a real free tier. No credit card, no billing account, no expiry — just rate limits set per project, which you can see in AI Studio. For learning, for your first fifty experiments, and for most college projects, the free tier is genuinely enough.</p>
+
+  <h3>How the paid tiers work</h3>
+  <p>Turning on billing moves your project up a tier. Higher tiers mean higher rate limits, not a different model.</p>
+  <div class="tw"><table class="tiers"><thead><tr><th>Tier</th><th>How you get there</th><th>What changes</th></tr></thead><tbody>
+    <tr><td>Free</td><td>Just an active project</td><td>Lowest limits. Your prompts may be used to improve Google's products.</td></tr>
+    <tr><td>Tier 1</td><td>Set up billing — prepay usually starts at about $5</td><td>Much higher limits. Your data is no longer used for product improvement.</td></tr>
+    <tr><td>Tier 2</td><td>$100 paid in total</td><td>Higher limits again.</td></tr>
+    <tr><td>Tier 3</td><td>$1,000 paid in total</td><td>Serious production limits. Not where a student needs to be.</td></tr>
+  </tbody></table></div>
+  <p class="note">Those numbers were right when I wrote this and Google changes them. Always check the official pricing and rate-limit pages before you decide anything — don't trust a blog post, including this one, for a current price.</p>
+
+  <h3>How you actually pay, from India</h3>
+  <ol class="steps">
+    <li><b>Open billing for your project</b><span>From AI Studio or from the Google Cloud console. It's the same project you made the key in.</span></li>
+    <li><b>Add a payment method</b><span>In India you can use a card, and UPI is supported for Google Cloud payments. There is also a prepay option, where you add a balance and spend down from it.</span></li>
+    <li><b>Prepay if you're nervous</b><span>Prepay means you add a fixed amount and that's what's there. For a student with no safety net, this is the sane choice.</span></li>
+    <li><b>Set a budget alert on day one</b><span>Google Cloud → Billing → Budgets &amp; alerts. Set an amount you'd be comfortable losing, and alerts at 50%, 90% and 100%.</span></li>
+    <li><b>Check your usage every few days</b><span>Especially in the first two weeks, when your code still has bugs in it.</span></li>
+  </ol>
+  <div class="stop"><b>Please read this twice.</b><br>A budget alert <b>does not stop the spending</b>. It sends you an email. That is all it does. If your code gets stuck in a loop at 2 a.m. and calls the API ten thousand times, the alert will arrive and the charges will too.<br><br>So protect yourself in your own code instead: a hard limit on how many calls per minute, a timeout on every job, and a stop button. I learned this the normal way, which is to say the expensive way.</div>
+  <div class="pay">
+    <div class="card"><b>What costs money</b><span>Every call to a paid model — charged on how much text goes in and comes out. Voice services charge per character or per minute. Image and video generation cost noticeably more per use than text.</span></div>
+    <div class="card"><b>What costs nothing</b><span>Your own code. Your own server's work. Anything you draw or calculate yourself. Local models through Ollama. This is why I do as much as I can in plain Python instead of asking the model.</span></div>
+    <div class="card"><b>How to spend less</b><span>Use a small fast model for small jobs and the big one only when it matters. Send less context. Cache what repeats. Don't call the model for something a simple <code>if</code> statement can decide.</span></div>
+  </div>
+</div></section>
+
+<section id="hard"><div class="wrap">
+  <span class="eyebrow">Section 6</span>
+  <h2>The parts that were actually hard</h2>
+  <p class="lead">If you only read one section, read this one. Nobody puts this in a tutorial, and it is where all the time goes.</p>
+  <div class="cols">
+    <div class="card"><b>Making tools reliable</b><span>Getting a tool to work once is an afternoon. Getting it to work every time, with bad input, no internet, and a half-finished file, is a week. This is most of the job.</span></div>
+    <div class="card"><b>Long jobs on a small server</b><span>Video and 3D work eat memory. A cheap server runs out and kills the process with no error you can read. I had to split work into pieces and cap everything.</span></div>
+    <div class="card"><b>The model not following instructions</b><span>You write a clear rule and it ignores it anyway. Fixing this is rewriting the instruction, giving examples, and checking the output in code instead of hoping.</span></div>
+    <div class="card"><b>Tokens expiring silently</b><span>The Google 7-day thing in section 4. Nothing breaks loudly. It just stops, days later, while you look somewhere else entirely.</span></div>
+    <div class="card"><b>Phone versus laptop</b><span>What looks right on a laptop is unusable on a phone. I rebuilt the whole interface for small screens, and I use it on my phone more than anywhere else.</span></div>
+    <div class="card"><b>Knowing when to stop</b><span>There is always one more feature. At some point you have to use the thing instead of building it. I'm still bad at this.</span></div>
+  </div>
+</div></section>
+
+<section id="learn"><div class="wrap">
+  <span class="eyebrow">Section 7</span>
+  <h2>What to learn first, in order</h2>
+  <p class="lead">Don't skip to the end. I did, and I wasted months.</p>
+  <ol class="steps">
+    <li><b>Python basics</b><span>Variables, functions, loops, dictionaries, reading and writing files.</span></li>
+    <li><b>What an API is</b><span>A request goes out, a response comes back, usually JSON. Learn to read documentation. This single skill unlocks everything else.</span></li>
+    <li><b>A Python web framework</b><span>FastAPI or Flask. Make a route that takes something in and sends something back.</span></li>
+    <li><b>HTML, CSS, a little JavaScript</b><span>Enough for a page with a text box and a button that calls your backend.</span></li>
+    <li><b>Calling an AI model from your own code</b><span>Read the official docs of whichever model you use. Plain text in, plain text out.</span></li>
+    <li><b>Tool calling</b><span>The real jump from chatbot to assistant. Spend proper time here.</span></li>
+    <li><b>Deploying</b><span>Getting it off your laptop so your phone can open it. Also: environment variables.</span></li>
+    <li><b>Voice</b><span>Last. It's the easiest part and the least important one, even though it looks the most impressive in a reel.</span></li>
+  </ol>
+  <p class="note">If you are at step 1, you are not behind. I started there too, and not very long ago.</p>
+</div></section>
+
+<style>
+.cbox{position:relative;margin-top:10px}
+.cbox .cp{position:absolute;top:9px;right:9px;font:500 11px Inter,sans-serif;background:rgba(41,211,255,.16);border:1px solid var(--edge);color:#bfeaff;border-radius:6px;padding:6px 11px;cursor:pointer;min-height:32px}
+.cbox .cp:hover{background:rgba(41,211,255,.3)}
+.cbox .cp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.repo{display:flex;gap:11px;flex-wrap:wrap;margin:20px 0 6px}
+.repo a{display:inline-block;background:var(--pane);border:1px solid var(--edge);border-radius:10px;padding:13px 17px;text-decoration:none;font-weight:600;min-height:44px}
+.repo a small{display:block;color:var(--dim);font-weight:400;font-size:12.5px;margin-top:2px}
+</style>
+<section id="start"><div class="wrap">
+  <span class="eyebrow">Section 8</span>
+  <h2>Start here: OpenJarvis</h2>
+  <p class="lead">If you want something working <b>today</b>, don't start by writing an assistant from nothing. Start with an open-source one, use it, break it, read its code, then write your own.</p>
+  <p><b>OpenJarvis</b> is a free, open-source framework for personal AI that runs locally on your own machine. It came out of research work at Stanford, it's properly maintained, and it's the closest free thing to what I built.</p>
+  <div class="repo">
+    <a href="https://github.com/open-jarvis/OpenJarvis">github.com/open-jarvis/OpenJarvis<small>The repository</small></a>
+    <a href="https://open-jarvis.github.io/OpenJarvis/">open-jarvis.github.io/OpenJarvis<small>The documentation</small></a>
+  </div>
+
+  <h3>Install</h3>
+  <p style="color:var(--dim);font-size:14.5px;margin:4px 0 0">macOS, Linux, or Windows with WSL2:</p>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash</code></pre></div>
+  <p style="color:var(--dim);font-size:14.5px;margin:15px 0 0">Native Windows, in PowerShell:</p>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex</code></pre></div>
+  <div class="warn" style="margin-top:19px"><b>One safety note, because nobody tells beginners this.</b><br>A command that downloads a script and runs it straight away is trusting whoever wrote that script completely. Open the URL in your browser and read the file before you run it. Do that for every install command you find online, including the ones on this page.</div>
+
+  <h3>Or install by hand, to see every step</h3>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>git clone https://github.com/open-jarvis/OpenJarvis.git
+cd OpenJarvis
+uv sync
+uv run jarvis init</code></pre></div>
+
+  <h3>Run it</h3>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>jarvis</code></pre></div>
+  <p style="color:var(--dim);font-size:14.5px"><code>jarvis doctor</code> tells you what is still downloading or missing.</p>
+
+  <h3>Pick a starter setup</h3>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>jarvis init --preset code-assistant</code></pre></div>
+  <p style="color:var(--dim);font-size:14.5px">Presets: <code>chat-simple</code>, <code>code-assistant</code>, <code>deep-research</code>, <code>scheduled-monitor</code>, <code>morning-digest-mac</code>, <code>morning-digest-linux</code>, <code>morning-digest-minimal</code>. Start with <code>chat-simple</code> to see it work, then <code>code-assistant</code> to watch an agent use tools — that's phase 3 from section 3, running in front of you.</p>
+
+  <h3>Run the model on your own machine, for free</h3>
+  <div class="cbox"><button class="cp">Copy</button><pre><code>curl -fsSL https://ollama.com/install.sh | sh
+ollama serve &amp;
+ollama pull qwen3:8b</code></pre></div>
+  <p class="note">This matters more than it sounds. A local model costs nothing per message, so you can experiment for hours without watching a bill. Learn on a local model and move to a paid API later, only if you need the quality.</p>
+</div></section>
+
+<section id="five"><div class="wrap">
+  <span class="eyebrow">Section 9</span>
+  <h2>Then build your own, in five steps</h2>
+  <p class="lead">Once OpenJarvis makes sense to you, build your own small one. Each step must work before you start the next. No exceptions — this is the rule I broke most often and paid for every time.</p>
+  <ol class="steps">
+    <li><b>Talk to a model from your own code</b><span>One Python file. You type a question, it prints the answer. Don't add anything else until this works.</span></li>
+    <li><b>Put a page in front of it</b><span>A web framework, one route, one HTML page with a text box and a button. Now it's an app.</span></li>
+    <li><b>Give it one tool</b><span>One. The time, a file, the weather. Teach the model the tool exists and let it choose. When it picks the tool by itself the first time — that's the moment the whole thing clicks.</span></li>
+    <li><b>Give it memory</b><span>Save facts about the user and send the relevant ones with each message. This is what makes it feel personal instead of like a search box.</span></li>
+    <li><b>Put it online</b><span>Push to GitHub, deploy to any cloud host, open it on your phone. Keys in environment variables so they never sit inside your code.</span></li>
+  </ol>
+  <p class="note">After five steps you have a real assistant. Everything after that is just adding more tools.</p>
+</div></section>
+
+<section id="lessons"><div class="wrap">
+  <span class="eyebrow">Section 10</span>
+  <h2>What I'd tell myself a year ago</h2>
+  <div class="cols">
+    <div class="card"><b>The model is the easy part</b><span>The tools are the work. Most of my time goes into making tools reliable, not into prompting.</span></div>
+    <div class="card"><b>One thing that works</b><span>Beats ten that half work. I rewrote Jarvis many times because I stacked features onto a shaky base.</span></div>
+    <div class="card"><b>Long jobs need a progress line</b><span>And a stop button, and a time limit. My first version looked frozen for ten minutes. It wasn't. Nothing was telling me what was happening.</span></div>
+    <div class="card"><b>Keys out of your code, day one</b><span>Environment variables from the start, not "later". "Later" is how people leak keys on GitHub.</span></div>
+    <div class="card"><b>Errors are information</b><span>Read the whole message. The answer is usually in the last line. Pasting it into an AI and reading its explanation is a perfectly good way to learn.</span></div>
+    <div class="card"><b>Set the spending limit first</b><span>Before the first paid call, not after the first scary bill.</span></div>
+  </div>
+</div></section>
+
+<style>
+details{background:var(--pane);border:1px solid var(--edge);border-radius:11px;padding:14px 17px;margin-top:10px}
+details summary{cursor:pointer;font-weight:600;font-family:"Inter Tight",sans-serif;font-size:16px;min-height:28px}
+details summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+details p{color:var(--dim);font-size:14.5px;margin:10px 0 0}
+</style>
+<section id="faq"><div class="wrap">
+  <span class="eyebrow">Section 11</span>
+  <h2>Questions people keep asking</h2>
+  <details><summary>Will you give me your code?</summary><p>No. Two reasons, both honest. It has my personal data and my keys all through it. And copying it wouldn't teach you anything — you'd have a thing you can't fix when it breaks. Everything you need to build your own is on this page.</p></details>
+  <details><summary>Which model do you use?</summary><p>A paid cloud model, because I need the quality for voice and long tasks. You don't need to start there. Start free, either on the free API tier or with a local model through Ollama.</p></details>
+  <details><summary>How much does it cost to run?</summary><p>That depends entirely on how much you use it and which model you pick, so any number I give you would be wrong for you. What matters is the method: start on the free tier, prepay a small amount when you outgrow it, set a budget alert, and put a hard call limit in your own code.</p></details>
+  <details><summary>What laptop do I need?</summary><p>Any laptop can do phases 1 to 3. For running models locally, more RAM helps most. A smaller model on a modest laptop is a perfectly good place to learn.</p></details>
+  <details><summary>How long did it take?</summary><p>Months, and it isn't finished. The version in my early reels and the version now are very different programs.</p></details>
+  <details><summary>Do I need Google Cloud specifically?</summary><p>No. I used Gemini, so my setup is Google's. Other model providers have their own key pages and their own billing. The shape is the same everywhere: get a key, keep it secret, watch what you spend.</p></details>
+  <details><summary>Can I use this to make money?</summary><p>Eventually, yes. Not on day one, and not by copying someone's repo. Learn it properly first — the people paying you will ask you to change things.</p></details>
+  <details><summary>I'm stuck. Will you help?</summary><p>Comment on the post or send a DM. I read them. I can't write your code for you, but I'll point you in the right direction.</p></details>
+</div></section>
+
+<section id="not"><div class="wrap">
+  <span class="eyebrow">Section 12</span>
+  <h2>What is not in this guide, and why</h2>
+  <p class="lead">So nobody gets to the end and feels tricked.</p>
+  <div class="cols">
+    <div class="card"><b>My source code</b><span>Personal data and keys are mixed through it. Publishing it would be a privacy problem for me and a learning problem for you.</span></div>
+    <div class="card"><b>My keys and account details</b><span>Nobody should ever publish those. If you see someone sharing an API key in a video, they have made a mistake.</span></div>
+    <div class="card"><b>What I personally spend</b><span>My numbers would tell you nothing useful about yours. The method in section 5 is the part that transfers.</span></div>
+    <div class="card"><b>My exact hosting setup</b><span>Publishing precisely how a live server is configured is a security risk. The approach is in phase 6; the configuration stays mine.</span></div>
+    <div class="card"><b>The business side</b><span>What I do with Jarvis for work is my own, not a tutorial.</span></div>
+  </div>
+  <p class="note">Everything that actually matters for <i>you</i> building <i>yours</i> is in sections 1 to 10. I haven't held back any step that you need.</p>
+</div></section>
+
+<style>
+footer{padding:46px 0 66px;border-top:1px solid rgba(41,211,255,.12);text-align:center}
+footer b.big{font-family:"Inter Tight",sans-serif;font-size:21px;display:block;margin-bottom:9px}
+footer p{margin:7px auto;color:var(--dim);max-width:48ch}
+</style>
+<footer><div class="wrap">
+  <b class="big">Follow the build</b>
+  <p>Instagram <b style="font-size:16px;color:var(--acc)">@machetech</b> — the "Building Jarvis" series is on YouTube as well.</p>
+  <p>If you build something from this, tag me. I'd genuinely like to see it.</p>
+</div></footer>
+
+<script>
+{
+  document.querySelectorAll(".cbox").forEach(function(box){
+    var b=box.querySelector(".cp"),c=box.querySelector("code");
+    b.addEventListener("click",function(){
+      var t=c.textContent,done=function(m){b.textContent=m;setTimeout(function(){b.textContent="Copy"},1500)};
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t).then(function(){done("Copied")},function(){done("Select it")});
+      }else{done("Select it")}
+    });
+  });
+}
+</script>
+</body></html>
